@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 
 import glob
 import math
@@ -24,8 +24,13 @@ def glob_escape(path):
         path = path.replace(unsafe, "?")
     return path
 
+def safe_query(path):
+    if path == "Compilations":
+        return ""
+    return path.replace("&", "").replace(",", "").replace(".", "").replace("_", "")
+
 def quote(s):
-    return s.replace("'", "\\'").replace('"', '\\"')
+    return s.replace(" ", "\ ").replace("'", "\\'").replace('"', '\\"')
 
 def main(path_filter, execute):
     hq_artists = strip_path(HQ_ROOT, (glob.glob(HQ_ROOT + "*")))
@@ -79,6 +84,8 @@ def compare_album(artist_name, album_name, execute):
     if "folder" in hq_tracks:
         title = check_folder_cover_art(artist_name, album_name, execute)
         hq_tracks.remove("folder")
+        if "folder" in convert_tracks:
+            convert_tracks.remove("folder")
 
     for name in sorted(hq_tracks - convert_tracks):
         if not title:
@@ -91,7 +98,7 @@ def compare_album(artist_name, album_name, execute):
             execute(f"rm \"{HQ_ROOT}/{artist_name}/{album_name}/{name}.db\"")
 
     if len(hq_tracks - convert_tracks) > 0:
-        execute(f"beet convert -y {artist_name} {album_name}")
+        execute(f"beet convert -y {safe_query(artist_name)} {safe_query(album_name)}")
 
     for name in sorted(convert_tracks - hq_tracks):
         if not title:
@@ -126,8 +133,8 @@ def check_track(artist_name, album_name, track, execute):
 
     if hq_mtime > convert_mtime:
         faults.append(f"Outdated: {track}")
-        execute(f"rm \"{convert_track}\"")
-        execute(f"beet convert -y {artist_name} {album_name}")
+        execute(f"rm {quote(convert_track)}")
+        execute(f"beet convert -y {safe_query(artist_name)} {safe_query(album_name)}")
 
     if ".flac" in hq_track:
         soxi = subprocess.run(["soxi", hq_track], capture_output=True)
@@ -150,7 +157,7 @@ def check_folder_cover_art(artist_name, album_name, execute):
         print()
         print(artist_name, "/", album_name)
         print(f"Cover art: Too big. {width}x{height}")
-        execute(f"beet fetchart -f {artist_name} {album_name}")
+        execute(f"beet fetchart -f {safe_query(artist_name)} {safe_query(album_name)}")
         return True
     return False
 
